@@ -107,6 +107,8 @@
             ./pnpm-workspace.yaml
             ./patches
             ./.pnpmfile.cjs
+            # Vendored "file:" tarball deps (e.g. @pierre/words in apps/web).
+            (lib.fileset.fileFilter (file: file.hasExt "tgz") ./apps/web/deps)
             (lib.fileset.fileFilter (file: file.name == "package.json") ./.)
           ];
         };
@@ -139,9 +141,10 @@
         # node-pty (its tarball ships prebuilds for win32/darwin only) and run
         # the repo's `prepare` steps.
         repoPreBuild = ''
-          # -r is required: node-pty belongs to apps/server, so a rebuild
-          # scoped to the root project matches nothing and exits successfully.
-          pnpm rebuild -r node-pty
+          # node-pty belongs to apps/server: a rebuild scoped to the root matches
+          # nothing and exits successfully, and pnpm 12's -r refetches packages
+          # of workspaces outside the filtered store.
+          pnpm --filter ./apps/server rebuild node-pty
           # That no-op is otherwise invisible until the server process dies at
           # runtime with NodePtyModuleLoadError, so assert the output exists.
           if ! ls node_modules/.pnpm/node-pty@*/node_modules/node-pty/build/Release/pty.node >/dev/null 2>&1; then
@@ -167,8 +170,42 @@
           SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
         };
 
-        # pnpm_11 is built against nodejs_24; upstream engines want 26.
-        pnpm26 = pkgs.pnpm_11.override { nodejs = pkgs.nodejs_26; };
+        # nixpkgs stops at pnpm 11, which misreads pnpm 12 lockfiles (catalog
+        # overrides). Follow upstream's packageManager pin. pnpm 12 is a native
+        # binary that its JS wrapper downloads on first run, so ship it in place.
+        pnpm26 = (pkgs.pnpm_11.override { nodejs = pkgs.nodejs_26; }).overrideAttrs (old: rec {
+          version = "12.26.0";
+          src = pkgs.fetchurl {
+            url = "https://registry.npmjs.org/pnpm/-/pnpm-${version}.tgz";
+            hash = "sha256-Tv9O5LFESX8N+Z2CLnqg06VG/ViAutFVqHNlvHYX7WQ=";
+          };
+          exe = pkgs.fetchurl {
+            url = "https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-${version}.tgz";
+            hash = "sha256-Zy9oQsxn8hQbHUUvRW2NyyYtCR5Gca+qPGEmZ4BuVM4=";
+          };
+          nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [
+            pkgs.autoPatchelfHook
+            pkgs.makeWrapper
+          ];
+          buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.stdenv.cc.cc.lib ];
+          postUnpack = ''
+            tar xzf $exe -O package/pnpm > package/pnpm
+            chmod +x package/pnpm
+          '';
+          installPhase = ''
+            runHook preInstall
+            install -d $out/{bin,libexec}
+            cp -R . $out/libexec/pnpm
+            # The native binary runs .pnpmfile.cjs with whatever `node` is on PATH.
+            makeWrapper $out/libexec/pnpm/pnpm $out/bin/pnpm \
+              --prefix PATH : ${pkgs.nodejs_26}/bin
+            runHook postInstall
+          '';
+          # Stripping corrupts the single-executable payload; completions need a
+          # node entry point the native build no longer has.
+          dontStrip = true;
+          postInstall = "";
+        });
 
         repoNativeBuildInputs = [
           pkgs.nodejs_26
@@ -189,10 +226,22 @@
 
           pnpmDeps = pkgs.fetchPnpmDeps {
             inherit (finalAttrs) pname version pnpmWorkspaces;
+            pnpm = pnpm26;
             src = dependencyManifests;
             # 4 is the lowest version pnpm_11 still accepts.
             fetcherVersion = 4;
-            hash = "sha256-PfnY73etAwDobn1FVVJcCYcGRYjF7f4/YjTdW86X/B4=";
+            # The registry stalls under pnpm's default parallelism here and the
+            # 60 s fetch timeout then aborts the whole fetch.
+            prePnpmInstall = ''
+              pnpm config set fetch-timeout 600000
+              pnpm config set network-concurrency 8
+              # pnpm 12's release-age check refetches registry metadata, which the
+              # sandboxed fetcher cannot; the output is hash-pinned anyway.
+              pnpm config set minimum-release-age 0
+              # The fetcher passes --registry="$NIX_NPM_REGISTRY"; pnpm 12 rejects it empty.
+              export NIX_NPM_REGISTRY="''${NIX_NPM_REGISTRY:-https://registry.npmjs.org/}"
+            '';
+            hash = "sha256-Vp28GL27k445Uds667fBEKzJ2Ewf/AYp5VoYQNzLyYA=";
           };
           pnpmWorkspaces = desktopWorkspaces;
 
@@ -235,7 +284,10 @@
             cp -a apps node_modules packages scripts package.json pnpm-workspace.yaml \
               $out/share/t3code/
             # Not part of the desktop closure; only bloat in the store.
-            rm -rf $out/share/t3code/apps/{mobile,marketing}
+            rm -rf $out/share/t3code/apps/{mobile,mobile-nitro,marketing}
+            # pnpm 12 links every workspace into .pnpm/node_modules, including the
+            # ones not shipped here; those links dangle.
+            find $out/share/t3code/node_modules/.pnpm/node_modules -xtype l -delete
             # Mirrors DESKTOP_FILE_EXCLUSIONS: T3 Code always hands the SDK the
             # user's own Claude executable, so the ~75MB executable the SDK
             # bundles for this platform is dead weight. Its optional-dependency
@@ -297,10 +349,22 @@
 
           pnpmDeps = pkgs.fetchPnpmDeps {
             inherit (finalAttrs) pname version pnpmWorkspaces;
+            pnpm = pnpm26;
             src = dependencyManifests;
             # 4 is the lowest version pnpm_11 still accepts.
             fetcherVersion = 4;
-            hash = "sha256-JTuIAFF0dbzxHzGgGUYyaSEAHK4JK6ZPBZRkbjd5Ffs=";
+            # The registry stalls under pnpm's default parallelism here and the
+            # 60 s fetch timeout then aborts the whole fetch.
+            prePnpmInstall = ''
+              pnpm config set fetch-timeout 600000
+              pnpm config set network-concurrency 8
+              # pnpm 12's release-age check refetches registry metadata, which the
+              # sandboxed fetcher cannot; the output is hash-pinned anyway.
+              pnpm config set minimum-release-age 0
+              # The fetcher passes --registry="$NIX_NPM_REGISTRY"; pnpm 12 rejects it empty.
+              export NIX_NPM_REGISTRY="''${NIX_NPM_REGISTRY:-https://registry.npmjs.org/}"
+            '';
+            hash = "sha256-vgGMNKYxaejZiAM0ZmFzHScDgsO1UHZbKEHey4CstGs=";
           };
           pnpmWorkspaces = serverWorkspaces;
 
@@ -337,7 +401,10 @@
             cp -a apps node_modules packages scripts package.json pnpm-workspace.yaml \
               $out/share/t3code-server/
             # Not part of the server closure; only bloat in the store.
-            rm -rf $out/share/t3code-server/apps/{desktop,mobile,marketing}
+            rm -rf $out/share/t3code-server/apps/{desktop,mobile,mobile-nitro,marketing}
+            # pnpm 12 links every workspace into .pnpm/node_modules, including the
+            # ones not shipped here; those links dangle.
+            find $out/share/t3code-server/node_modules/.pnpm/node_modules -xtype l -delete
             # `node scripts/cli.ts build` already copied this into
             # apps/server/dist/client, where config.ts resolves it as
             # `<dir of bin.mjs>/client`. Keeping both would ship it twice.
