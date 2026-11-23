@@ -1,4 +1,5 @@
 import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
+import { issueToolsDisabled } from "@t3tools/shared/FeatureFlags";
 
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 
@@ -9,11 +10,20 @@ export const AGENT_FEEDBACK_INSTRUCTIONS = {
   auto: "`t3_feedback` reports are wanted and cheap. Send one, then continue, when a T3 tool or `t3` command fails or gives a wrong result, the user corrects how you use T3 Code, or a T3 capability you looked for is missing. Once per problem; also when the user asks. Only about T3 Code, never the user's code or other tools.",
 } satisfies Record<AgentFeedbackMode, string>;
 
+// Fork patch 0002 (FORK.md): drop the issue-linking line when the issue tools are off.
+const withoutIssueLinking = (text: string) =>
+  issueToolsDisabled()
+    ? text
+        .split("\n")
+        .filter((line) => !line.includes("link_issue"))
+        .join("\n")
+    : text;
+
 /** Session-invariant; harnesses with a native system-prompt append can carry it once per session. */
-export const PULL_REQUEST_LINKING_INSTRUCTIONS = `<pull_request_linking>
+export const PULL_REQUEST_LINKING_INSTRUCTIONS = withoutIssueLinking(`<pull_request_linking>
 If asked for no PR links, never link, unlink_pull_request each PR you open (even via CLI), watch only if asked. Otherwise link each PR you create, take over or push to: link_pull_request, full URL, every stack layer. Report failures. Skip PRs only read, reviewed or mentioned. To keep this thread open, pass settleThread:false on pull_request_merge or t3_thread_organize unsettle before a CLI merge. Call watch_pull_request when asked to monitor or babysit, or when your work, such as a merge, waits on checks or reviews, even after an earlier unwatch. Update and push the branch first, then watch and end your turn. Otherwise act now or hand back. A child watches only if the tool is available. After PR work, a child's last line is: PR <full URL>, head <SHA>, checks and reviews <state>. For PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup. Before handback, unwatch_pull_request any you watch. Use listed pull_request_* tools, ci_logs and ci_rerun, not forge CLIs, unless asked. pull_request_create links for you.
 If available, link_issue each issue you take on or file, even via CLI; skip ones you only read.
-</pull_request_linking>`;
+</pull_request_linking>`);
 
 /** Omit model and effort when the harness can change them without resending this text. */
 export function buildRuntimeInstructions(runtime: {
