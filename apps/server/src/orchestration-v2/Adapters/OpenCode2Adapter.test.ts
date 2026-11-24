@@ -1,5 +1,6 @@
 import * as NodeURL from "node:url";
 import { assert, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import {
   ChatAttachmentId,
   ChatFileAttachment,
@@ -1843,6 +1844,54 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         assert.equal(term.status, "failed");
         assert.include(term.failure?.message ?? "", "asked for a link to open");
       }),
+  );
+
+  // Fork patch 0003 (FORK.md): the flag is read from the environment whenever rules are built.
+  const withFeatureFlags = (list: string | undefined) =>
+    Effect.acquireRelease(
+      Effect.sync(() => vi.stubEnv("T3CODE_FEATURE_FLAGS", list)),
+      () => Effect.sync(() => vi.unstubAllEnvs()),
+    );
+  const autoPolicy = { ...policy(), runtimeMode: "auto" as const };
+  it.effect("asks in Auto like Supervised without opencode_auto_full_access", () =>
+    Effect.gen(function* () {
+      yield* withFeatureFlags(undefined);
+      const h = yield* openHarness([
+        ...opening,
+        ...req("agent.list", "<any>", agentList),
+        ...reqData(
+          "session.create",
+          {
+            location: { directory: WORK },
+            model: { providerID: "opencode", id: "big-pickle" },
+            permissions: supervisedRules,
+          },
+          sessionInfo({ permissions: supervisedRules }),
+        ),
+      ]);
+      const created = yield* h.ensureThread({ runtimePolicy: autoPolicy });
+      assert.equal(created.currentProviderThread().nativeThreadRef?.nativeId, SESSION);
+    }),
+  );
+  it.effect("allows everything in Auto with opencode_auto_full_access", () =>
+    Effect.gen(function* () {
+      yield* withFeatureFlags("opencode_auto_full_access");
+      // Same rules as Full access: allow everything, then only this thread's T3 tools.
+      const h = yield* openHarness([
+        ...opening,
+        ...reqData(
+          "session.create",
+          {
+            location: { directory: WORK },
+            model: { providerID: "opencode", id: "big-pickle" },
+            permissions: t3Rules,
+          },
+          sessionInfo({ permissions: t3Rules }),
+        ),
+      ]);
+      const created = yield* h.ensureThread({ runtimePolicy: autoPolicy });
+      assert.equal(created.currentProviderThread().nativeThreadRef?.nativeId, SESSION);
+    }),
   );
 
   it.effect("allows a thread's extra roots except ones matching siblings", () =>
