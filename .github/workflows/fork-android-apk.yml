@@ -1,0 +1,180 @@
+name: Fork Android APK
+
+# Fork patch 0005 (FORK.md). Builds the Android app from this fork's main and
+# publishes it as a GitHub Release, which Obtainium on the phone watches.
+# A push to main is also what updates the server (the dev VM's flake input),
+# so app and server move together.
+#
+# Built with no relay URL, no Clerk key and no OTLP/Axiom settings, so the app
+# talks to nothing but the servers it is paired with, and with OTA updates off,
+# so pingdotgg's EAS update bundles never load into it.
+#
+# Signing happens in the release job, which runs no project or dependency
+# code. The key must never change: Android refuses an update signed with a
+# different one. Secrets (one-time setup, see FORK.md 0005):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+#   ANDROID_KEY_PASSWORD
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Only the newest main matters; a newer push supersedes a running build.
+  group: fork-android-apk
+  cancel-in-progress: true
+
+env:
+  # Own application ID, so the app can sit next to the official one.
+  APPLICATION_ID: io.github.jacobdeuchert.t3code
+  ABI: arm64-v8a
+
+jobs:
+  build:
+    name: Build APK
+    if: github.repository == 'JacobDeuchert/t3code'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      APP_VARIANT: production
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
+      EXPO_NO_GIT_STATUS: "1"
+      CI: "1"
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # The React Native build (NDK, Gradle caches, pnpm store) needs more than
+      # the runner's free disk.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      # Same as upstream's mobile-dev-client.yml: the build runs dependency
+      # scripts, so it keeps no token.
+      - name: Drop checkout credentials
+        run: |
+          git config --local --get-regexp '^includeif\..*\.path$' | while read -r key file; do
+            rm -f "$file"
+            git config --local --unset-all "$key"
+          done
+          git config --local --name-only --get-regexp '^http\..*\.extraheader$' | while read -r key; do
+            git config --local --unset-all "$key"
+          done
+          rm -f "$RUNNER_TEMP"/git-credentials-*.config
+          if git config --local --get-regexp 'extraheader|includeif' || ls "$RUNNER_TEMP"/git-credentials-*.config 2>/dev/null; then
+            echo "::error::checkout credentials are still present"
+            exit 1
+          fi
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Prebuild
+        working-directory: apps/mobile
+        run: vp exec expo prebuild --clean --platform android --no-install
+
+      # versionCode must grow for Android to accept the update; versionName is
+      # the release tag, so Obtainium sees the installed version match.
+      - id: version
+        name: Set application ID and version
+        working-directory: apps/mobile/android/app
+        run: |
+          base="$(sed -nE 's/^ *versionName "([^"]+)"$/\1/p' build.gradle)"
+          version="${base}-fork.${GITHUB_RUN_NUMBER}"
+          sed -i -E \
+            -e "s/^( *applicationId ).*/\1'${APPLICATION_ID}'/" \
+            -e "s/^( *versionCode ).*/\1${GITHUB_RUN_NUMBER}/" \
+            -e "s/^( *versionName ).*/\1\"${version}\"/" \
+            build.gradle
+          grep -q "applicationId '${APPLICATION_ID}'" build.gradle
+          grep -q "versionCode ${GITHUB_RUN_NUMBER}$" build.gradle
+          grep -q "versionName \"${version}\"" build.gradle
+          # OTA updates must be off; fail rather than ship an app that loads EAS bundles.
+          grep -q 'expo.modules.updates.ENABLED" android:value="false"' ../app/src/main/AndroidManifest.xml
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew app:assembleRelease -PreactNativeArchitectures="$ABI" -x lintVitalAnalyzeRelease -x lintVitalRelease
+
+      - name: Upload unsigned APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Sign and publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
+
+      # assembleRelease signs with the template's debug key; apksigner
+      # replaces that signature with ours.
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set; see FORK.md 0005."
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/release.jks"
+          base64 -d <<<"$KEYSTORE_BASE64" > "$keystore"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)apksigner"
+          out="t3code-${VERSION}-${ABI}.apk"
+          "$apksigner" sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD \
+            --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
+            --out "$out" app-release.apk
+          rm -f "$keystore"
+          "$apksigner" verify --print-certs "$out" | grep -i "SHA-256" | head -n1
+          echo "APK=$out" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$VERSION" "$APK" \
+            --target "$GITHUB_SHA" \
+            --title "T3 Code Android $VERSION" \
+            --notes "Fork build of \`${GITHUB_SHA::10}\` (\`${APPLICATION_ID}\`, ${ABI}). No relay, no Clerk, no telemetry, no OTA updates."
