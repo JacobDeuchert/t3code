@@ -1,6 +1,6 @@
 name: Fork Android APK
 
-# Fork patch 0005 (FORK.md). Builds the Android app from this fork's main and
+# Fork patch 0005 (FORK.md); the only workflow in this fork (0006). Builds the Android app from this fork's main and
 # publishes it as a GitHub Release, which Obtainium on the phone watches.
 # A push to main is also what updates the server (the dev VM's flake input),
 # so app and server move together.
