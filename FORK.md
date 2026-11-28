@@ -250,3 +250,62 @@ pnpm exec vp test run src/server/mcpInjection.test.ts -t "in Auto"
 
 Live: with the flag set, a Pi thread in Auto (or a Pi child delegated from an
 Auto thread) runs shell commands and edits without a permission prompt.
+
+---
+
+## 0005 Android APK workflow
+
+status: active
+
+upstream base: `fe5a0bc67c` (2026-12-11)
+
+local files:
+
+- `.github/workflows/fork-android-apk.yml`
+
+reason: the phone runs a self-built Android app instead of the official one
+(workflow-hub D44): no T3 cloud account, no relay, no Axiom/Clerk, no OTA
+updates from pingdotgg's EAS project. Upstream's mobile workflows only run for
+`pingdotgg/t3code` and build through EAS or a private cache. This one builds on
+every push to `main` (the same push updates the server through the dev VM's
+flake input, so app and server move together), signs with the fork's own key
+and publishes a GitHub Release. Obtainium on the phone installs from there.
+
+What the workflow sets, since upstream sources stay untouched:
+
+- `APP_VARIANT=production`, `T3CODE_MOBILE_UPDATES_ENABLED=0`, and none of
+  `T3CODE_RELAY_URL`, the Clerk or the OTLP variables. The build fails if the
+  manifest does not carry `expo.modules.updates.ENABLED=false`.
+- After `expo prebuild`, `applicationId` becomes
+  `io.github.jacobdeuchert.t3code` (the `namespace` stays), `versionCode` the
+  workflow run number, `versionName` `<upstream app version>-fork.<run>`, which
+  is also the release tag.
+- `arm64-v8a` only.
+- Signing runs in a separate job that runs no project or dependency code.
+
+One-time setup (GitHub, repo settings):
+
+1. Enable Actions for the fork (forks start with workflows disabled).
+2. Create the signing key once and keep it forever (password manager); a
+   different key makes Android refuse the update:
+   `keytool -genkeypair -v -keystore t3code-release.jks -alias t3code -keyalg RSA -keysize 4096 -validity 36500`
+3. Secrets: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 t3code-release.jks`),
+   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`t3code`),
+   `ANDROID_KEY_PASSWORD`.
+
+conflict risk: none for rebases (upstream has no such file). Breakage shows up
+in the build after upstream changes. Watch for:
+
+- The `build.gradle` lines the version step rewrites (`applicationId`,
+  `versionCode`, `versionName`) changing shape in Expo's template. The step
+  greps and fails if a rewrite did not land.
+- Upstream changing `app.config.ts`: new hosted endpoints or build-time
+  variables that default to on. Check `extra` and `updates`.
+- `.github/actions/setup-ci-deps` inputs or the pinned action SHAs changing.
+  Copy upstream's current pins.
+
+remove when: upstream publishes a build without their cloud services and OTA.
+
+verification: the run's release has `t3code-<version>-arm64-v8a.apk`, and the
+SHA-256 the release job prints (`apksigner verify --print-certs`) is the same
+for every release.
