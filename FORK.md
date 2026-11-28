@@ -309,3 +309,45 @@ remove when: upstream publishes a build without their cloud services and OTA.
 verification: the run's release has `t3code-<version>-arm64-v8a.apk`, and the
 SHA-256 the release job prints (`apksigner verify --print-certs`) is the same
 for every release.
+
+---
+
+## 0006 Upstream workflows removed
+
+status: active
+
+upstream base: `fe5a0bc67c` (2026-12-11)
+
+local files:
+
+- `.github/workflows/*`: every upstream workflow is deleted. Only
+  `fork-android-apk.yml` (0005) is left. `.github/actions/` and
+  `.github/scripts/` stay; 0005 uses `actions/setup-ci-deps`.
+
+reason: in the fork, Actions should run only our own workflow. Most upstream
+workflows are gated to `pingdotgg/t3code`, but some (`ci.yml`, PR checks)
+would run here on every push to `main`. They would spend runner minutes on a
+force push of 1000+ upstream commits and fail on missing secrets.
+
+conflict risk: medium, but the fix is mechanical. When upstream changes or
+adds a workflow, the rebase stops on a modify/delete conflict, or brings in a
+new file. Keep the deletion:
+
+```sh
+git status --short .github/workflows      # conflicted or new upstream files
+git rm -q $(ls .github/workflows/* | grep -v fork-android-apk.yml)
+git rebase --continue
+```
+
+Check after every rebase that `.github/workflows` has only
+`fork-android-apk.yml`.
+
+Side effect: `scripts/build-desktop-artifact.test.ts` and
+`scripts/notify-discord-release.test.ts` read upstream release workflows and
+fail in this fork. They test upstream's release pipeline, which the fork does
+not use, and no workflow runs them here.
+
+remove when: never.
+
+verification: `ls .github/workflows` lists only `fork-android-apk.yml`; the
+fork's Actions tab shows no other workflows after a push.
