@@ -355,3 +355,51 @@ remove when: never.
 
 verification: `ls .github/workflows` lists only `fork-android-apk.yml`; the
 fork's Actions tab shows no other workflows after a push.
+
+---
+
+## 0007 Mobile new task skips archived projects
+
+status: active
+
+upstream base: `fe5a0bc67c` (2026-12-11)
+
+local files:
+
+- `apps/mobile/src/features/threads/new-task-flow-provider.tsx`
+  (`isPickableProjectMember` in the `selectedEnvironmentId` and
+  `selectedProject` fallbacks, `selectEnvironment` and `environments`)
+- `apps/mobile/src/features/threads/new-task-flow-provider.test.tsx` (one
+  test: "skips archived projects unless the draft names one")
+
+reason: upstream's mobile project picker already leaves out archived project
+groups (`pickableProjectGroups`) and picks an open member of a group. The
+new task flow behind it did not: with no project chosen yet, the draft fell
+back to the environment's first project even when that one was archived,
+switching machines could land on an archived copy of the repository, and
+the machine list offered machines that hold only an archived copy. Now the
+fallbacks, the machine switch and the machine list use only open projects.
+A project the draft is stamped to, or the user picked, is still used when it
+is archived, so deep links and saved drafts to an archived project keep
+working, and its own machine stays in the list.
+
+conflict risk: low. Four call sites in the provider, each a filter on
+`projects`. Watch for:
+
+- New fallbacks in the provider that take `projects[0]` or
+  `projectsForEnvironment[0]`. Route them through `isPickableProjectMember`.
+- Upstream fixing this itself (e.g. an open-projects list in the provider):
+  drop this entry.
+
+remove when: upstream's new task flow ignores archived projects outside an
+explicit selection.
+
+verification:
+
+```sh
+cd apps/mobile
+pnpm exec vp test run --project react src/features/threads/new-task-flow-provider.test.tsx -t "archived"
+```
+
+Live: archive a project, start a new task on the phone. Neither the draft's
+default project nor a machine switch selects it.
