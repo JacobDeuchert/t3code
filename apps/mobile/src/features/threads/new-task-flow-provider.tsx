@@ -75,6 +75,7 @@ import {
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
+import { isPickableProjectMember } from "@t3tools/client-runtime/state/project-grouping";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -336,7 +337,7 @@ export function NewTaskFlowProvider(
     (selectedEnvironmentIdOverride !== null &&
     projects.some((project) => project.environmentId === selectedEnvironmentIdOverride)
       ? selectedEnvironmentIdOverride
-      : (projects[0]?.environmentId ?? null));
+      : ((projects.find(isPickableProjectMember) ?? projects[0])?.environmentId ?? null));
   const projectsForEnvironment = Function.pipe(
     projects,
     Arr.filter((project) => project.environmentId === selectedEnvironmentId),
@@ -344,6 +345,7 @@ export function NewTaskFlowProvider(
 
   // A route draft still waiting for its environment, or for a project to replace
   // its removed one, has no project: the fallback could send it somewhere else.
+  // An archived project is selected only when the draft or the user names it.
   const routeDraftAwaitsProject =
     routeDraftResolution.kind === "pending" || routeDraftResolution.kind === "pickProject";
   const selectedProject = routeDraftAwaitsProject
@@ -352,7 +354,7 @@ export function NewTaskFlowProvider(
       projectsForEnvironment.find(
         (project) => scopedProjectKey(project.environmentId, project.id) === selectedProjectKey,
       ) ??
-      projectsForEnvironment[0] ??
+      projectsForEnvironment.find(isPickableProjectMember) ??
       null);
 
   const linkedEnvironments = useLinkedEnvironments(selectedProject?.environmentId ?? null);
@@ -621,7 +623,9 @@ export function NewTaskFlowProvider(
 
   const selectEnvironment = (environmentId: EnvironmentId) => {
     const match = resolveEnvironmentProjectMatch(
-      projects.filter((project) => project.environmentId === environmentId),
+      projects.filter(
+        (project) => project.environmentId === environmentId && isPickableProjectMember(project),
+      ),
       selectedProject,
     );
     const draftKey = match
@@ -942,6 +946,10 @@ export function NewTaskFlowProvider(
       );
     };
     for (const project of projects) {
+      // The selected project keeps its own environment listed even when archived.
+      if (project !== selectedProject && !isPickableProjectMember(project)) {
+        continue;
+      }
       if (!hostsSelectedRepository(project)) {
         continue;
       }
