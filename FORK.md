@@ -341,6 +341,12 @@ Side effect: `scripts/build-desktop-artifact.test.ts` and
 fail in this fork. They test upstream's release pipeline, which the fork does
 not use, and no workflow runs them here.
 
+`knip.jsonc` `ignoreFiles` lists the four scripts only the deleted workflows
+ran (`.github/scripts/mirror-play-apk.cjs`,
+`apps/web/scripts/verify-built-boot.ts`, `scripts/resolve-nightly-release.ts`,
+`scripts/smoke-cli-archive.ts`); without it the pre-commit `knip:check`
+fails on every fork commit. Re-check the list after a rebase.
+
 remove when: never.
 
 verification: `ls .github/workflows` lists only `fork-android-apk.yml`; the
