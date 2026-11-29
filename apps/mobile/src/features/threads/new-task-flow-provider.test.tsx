@@ -485,3 +485,24 @@ it("saves the effort chosen in the picker over the previously remembered effort"
     options,
   });
 });
+
+it("skips archived projects unless the draft names one", async () => {
+  using screen = setup();
+  const archived = { ...screen.projects[0]!, archivedAt: "2026-11-01T00:00:00Z" };
+  const archivedOnTwo = { ...project("two", "a"), archivedAt: "2026-11-01T00:00:00Z" };
+  mocks.projects.mockReturnValue([
+    archived,
+    screen.projects[1]!,
+    archivedOnTwo,
+    screen.projects[2]!,
+  ]);
+  await screen.render(false);
+  expect(screen.current.selectedProject).toEqual(screen.projects[1]);
+
+  await screen.render(true, archived);
+  expect(screen.current.selectedProject).toEqual(archived);
+
+  // Switching machines lands on the open copy, not the archived one with the same folder.
+  await act(async () => screen.current.selectEnvironment(EnvironmentId.make("two")));
+  expect(screen.current.selectedProject).toEqual(screen.projects[2]);
+});
