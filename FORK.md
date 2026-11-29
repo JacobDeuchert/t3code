@@ -347,6 +347,10 @@ Side effect: `scripts/build-desktop-artifact.test.ts` and
 fail in this fork. They test upstream's release pipeline, which the fork does
 not use, and no workflow runs them here.
 
+`knip.jsonc` `ignoreFiles` lists the scripts only the deleted workflows ran;
+without it the pre-commit `knip:check` fails on every fork commit. Re-check
+the list after a rebase: `knip:check` names any new orphan.
+
 remove when: never.
 
 verification: `ls .github/workflows` lists only `fork-android-apk.yml`; the

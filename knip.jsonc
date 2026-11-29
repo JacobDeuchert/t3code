@@ -2,6 +2,17 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Exported types are part of our contracts even before they have consumers.
   "rules": { "types": "off", "nsTypes": "off" },
+  // Fork patch 0006: only upstream workflows (deleted in the fork) ran these.
+  "ignoreFiles": [
+    ".github/scripts/mirror-play-apk.cjs",
+    ".github/scripts/mobile-ios-preview-record.cjs",
+    ".github/scripts/mobile-preview-comment.cjs",
+    "apps/mobile-nitro/scripts/ios-release-identity.ts",
+    "apps/web/scripts/verify-built-boot.ts",
+    "scripts/generate-release-notes.ts",
+    "scripts/resolve-nightly-release.ts",
+    "scripts/smoke-cli-archive.ts",
+  ],
   // These executables are supplied by the OS or installed separately from npm.
   "ignoreBinaries": ["eas", "file", "mkfifo", "pkill", "pkg-config", "plutil", "sips"],
   "workspaces": {
