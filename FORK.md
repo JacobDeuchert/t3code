@@ -208,10 +208,15 @@ local files:
   `piAutoFullAccess()`)
 - `packages/provider-pi/src/server/mcpInjection.ts` (the `auto` branch of
   `T3_PI_RUNTIME_MODE_ENV` in `buildPiRpcLaunch`)
-- `packages/provider-pi/src/server/status.ts` (comment above `PI_PRESENTATION`
-  only)
+- `packages/provider-pi/src/server/status.ts` (`piPresentation()`, upstream's
+  `PI_PRESENTATION` turned into a function: with the flag on,
+  `supportedRuntimeModes` also lists `auto`)
+- `packages/provider-pi/src/server.ts` (exports `piPresentation` for the test
+  below)
 - `packages/provider-pi/src/server/mcpInjection.test.ts` (two tests: Auto with
   and without the flag)
+- `apps/server/src/mcp/OrchestratorMcpService.test.ts` (two tests under
+  `resolveRuntimeMode` › "Pi child of an Auto parent")
 
 usage: add `pi_auto_full_access` to `T3CODE_FEATURE_FLAGS`, same rules as
 0002/0003 (process environment, restart to change).
@@ -224,7 +229,19 @@ the flag on, `auto` is passed as `full-access` and the extension asks for
 nothing. With the flag off nothing changes. Pi has no plan mode in T3, so
 there is no plan exception to keep.
 
-conflict risk: low. One expression in `buildPiRpcLaunch`. Watch for:
+Amended 2026-12-02: the launch mapping alone did not reach delegated
+children. `delegate_task` resolves the child's mode first
+(`resolveRuntimeMode` in `apps/server/src/mcp/delegatedTaskModes.ts`) and
+steps an inherited mode the provider does not list down to the broadest one
+it does. Pi did not list `auto`, so a Pi child of an `auto` parent became
+`auto-accept-edits` and still asked before every shell command. With the flag
+on, Pi now lists `auto`; the flag-off list is unchanged, since listing `auto`
+there would make such children `approval-required`, stricter than today.
+OpenCode lists `auto` upstream, which is why 0003 did not need this.
+
+conflict risk: low. One expression in `buildPiRpcLaunch`, and the
+`PI_PRESENTATION` → `piPresentation()` rename in `status.ts` (every
+`presentation:` use site). Watch for:
 
 - Upstream moving the `auto` → `approval-required` mapping somewhere else
   (the adapter, or the extension source in `mcpExtensionSource.ts`). Re-apply
@@ -240,6 +257,8 @@ verification:
 ```sh
 cd packages/provider-pi
 pnpm exec vp test run src/server/mcpInjection.test.ts -t "in Auto"
+cd ../../apps/server
+pnpm exec vp test run src/mcp/OrchestratorMcpService.test.ts -t "Pi child of an Auto parent"
 ```
 
 Live: with the flag set, a Pi thread in Auto (or a Pi child delegated from an
