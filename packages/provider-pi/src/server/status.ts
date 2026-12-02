@@ -6,6 +6,7 @@ import {
   type ServerProviderModel,
 } from "@t3tools/contracts";
 import type { PiSettings } from "../settings.ts";
+import { piAutoFullAccess } from "@t3tools/shared/FeatureFlags";
 import { causeErrorTag } from "@t3tools/shared/observability";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
@@ -57,13 +58,17 @@ import {
 } from "./commands.ts";
 
 // Pi has no reviewer; Auto asks like Supervised, or allows everything like Full access
-// with fork patch 0004 (`pi_auto_full_access`, FORK.md).
-const PI_PRESENTATION = {
-  displayName: "Pi",
-  showInteractionModeToggle: false,
-  supportedRuntimeModes: ["approval-required", "auto-accept-edits", "full-access"],
-  reportsContextWindow: true,
-} as const;
+// with fork patch 0004 (`pi_auto_full_access`, FORK.md). Only the flag offers Auto, so
+// delegation keeps an Auto parent's mode instead of stepping it down to auto-accept-edits.
+export const piPresentation = () =>
+  ({
+    displayName: "Pi",
+    showInteractionModeToggle: false,
+    supportedRuntimeModes: piAutoFullAccess()
+      ? (["approval-required", "auto-accept-edits", "auto", "full-access"] as const)
+      : (["approval-required", "auto-accept-edits", "full-access"] as const),
+    reportsContextWindow: true,
+  }) as const;
 
 const VERSION_PROBE_TIMEOUT_MS = 10_000;
 const PI_RPC_DISCOVERY_TIMEOUT_MS = 30_000;
@@ -406,7 +411,7 @@ export const buildInitialPiProviderSnapshot = Effect.fn(
   const models = piModelsFromSettings(piSettings.customModels);
   if (!piSettings.enabled) {
     return buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: false,
       checkedAt,
       models,
@@ -420,7 +425,7 @@ export const buildInitialPiProviderSnapshot = Effect.fn(
     });
   }
   return buildServerProvider({
-    presentation: PI_PRESENTATION,
+    presentation: piPresentation(),
     enabled: true,
     checkedAt,
     models,
@@ -445,7 +450,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
 
   if (!piSettings.enabled) {
     return buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: false,
       checkedAt,
       models: fallbackModels,
@@ -471,7 +476,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
     const error = versionResult.failure;
     yield* Effect.logWarning("Pi CLI health check failed.", { errorTag: error._tag });
     return buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: piSettings.enabled,
       checkedAt,
       models: fallbackModels,
@@ -489,7 +494,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
 
   if (Option.isNone(versionResult.success)) {
     return buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: piSettings.enabled,
       checkedAt,
       models: fallbackModels,
@@ -507,7 +512,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
   const version = parseCliVersionResult(versionOutput);
   if (versionOutput.code !== 0) {
     return buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: piSettings.enabled,
       checkedAt,
       models: fallbackModels,
@@ -523,7 +528,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
 
   if (version === null) {
     return buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: piSettings.enabled,
       checkedAt,
       models: fallbackModels,
@@ -546,7 +551,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
   });
   if (broken !== undefined) {
     return buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: piSettings.enabled,
       checkedAt,
       models: fallbackModels,
@@ -563,7 +568,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
   const resolvedLaunchArgs = resolvePiLaunchArgs(piSettings.launchArgs);
   if (!resolvedLaunchArgs.ok) {
     return buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: piSettings.enabled,
       checkedAt,
       models: fallbackModels,
@@ -597,7 +602,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         : {}),
     });
     return buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: piSettings.enabled,
       checkedAt,
       models: fallbackModels,
@@ -613,7 +618,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
   }
   if (Option.isNone(discoveryExit.value)) {
     return buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: piSettings.enabled,
       checkedAt,
       models: fallbackModels,
@@ -642,7 +647,7 @@ export const checkPiProviderStatus = Effect.fn("checkPiProviderStatus")(function
         );
   return {
     ...buildServerProvider({
-      presentation: PI_PRESENTATION,
+      presentation: piPresentation(),
       enabled: piSettings.enabled,
       checkedAt,
       models,
