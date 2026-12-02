@@ -1,6 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { afterEach, vi } from "vite-plus/test";
+import { piPresentation } from "@t3tools/provider-pi/server";
 import {
   CommandId,
   ContextTransferId,
@@ -4119,6 +4121,29 @@ describe("OrchestratorMcpService provider resolution", () => {
         assert.equal(yield* resolveRuntimeMode("auto", undefined, muse), "approval-required");
       }),
     );
+
+    // Fork patch 0004 (FORK.md): the flag is read from the environment on every call.
+    describe("Pi child of an Auto parent", () => {
+      afterEach(() => vi.unstubAllEnvs());
+      const pi = () => ({
+        modelSelection: { instanceId: ProviderInstanceId.make("pi"), model: "pi-model" },
+        supportedRuntimeModes: piPresentation().supportedRuntimeModes,
+      });
+
+      it.effect("steps down to auto-accept-edits without pi_auto_full_access", () =>
+        Effect.gen(function* () {
+          vi.stubEnv("T3CODE_FEATURE_FLAGS", "opencode_auto_full_access");
+          assert.equal(yield* resolveRuntimeMode("auto", undefined, pi()), "auto-accept-edits");
+        }),
+      );
+
+      it.effect("keeps auto with pi_auto_full_access", () =>
+        Effect.gen(function* () {
+          vi.stubEnv("T3CODE_FEATURE_FLAGS", "pi_auto_full_access");
+          assert.equal(yield* resolveRuntimeMode("auto", undefined, pi()), "auto");
+        }),
+      );
+    });
   });
 });
 
