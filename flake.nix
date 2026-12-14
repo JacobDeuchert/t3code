@@ -340,6 +340,32 @@
           };
         });
 
+        # Package the same shell PreviewBrowser.ts would download, with a NixOS loader.
+        previewShell = pkgs.stdenv.mkDerivation (finalAttrs: {
+          pname = "t3code-chrome-headless-shell";
+          version = "158.0.8127.88";
+          src = let
+            platform = if system == "aarch64-linux" then "linux-arm64" else "linux64";
+          in pkgs.fetchurl {
+            url = "https://storage.googleapis.com/chrome-for-testing-public/${finalAttrs.version}/${platform}/chrome-headless-shell-${platform}.zip";
+            sha256 = {
+              x86_64-linux = "63401333cc587645bfaeea7f0c90958b327d249251e23954a47f30112ca23d5b";
+              aarch64-linux = "9f89b7ef6574e4bbf6ddda9f17f1fab5626e93d6f7d852653232d0d3554df975";
+            }.${system};
+          };
+          nativeBuildInputs = [ pkgs.unzip pkgs.autoPatchelfHook ];
+          buildInputs = electronRuntimeLibs;
+          dontStrip = true;
+          installPhase = ''
+            mkdir -p $out/libexec
+            cp -r . $out/libexec/
+          '';
+          doInstallCheck = true;
+          installCheckPhase = ''
+            $out/libexec/chrome-headless-shell --version | grep -F '${finalAttrs.version}'
+          '';
+        });
+
         # The headless half: the `t3` CLI/HTTP server plus the web UI it serves.
         # No Electron anywhere in this closure.
         server = pkgs.stdenv.mkDerivation (finalAttrs: {
@@ -442,6 +468,16 @@
           inherit desktop server;
           resource-monitor = resourceMonitor;
           default = desktop;
+        } // lib.optionalAttrs (builtins.elem system [ "x86_64-linux" "aarch64-linux" ]) {
+          server-with-browser = server.overrideAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              file=apps/server/src/preview/PreviewBrowser.ts
+              grep -F 'export const VERSION = "${previewShell.version}";' "$file"
+              substituteInPlace "$file" --replace-fail \
+                'const executable = path.join(installRoot, release.version, executableName);' \
+                'const executable = "${previewShell}/libexec/chrome-headless-shell";'
+            '';
+          });
         };
 
         # A headless shell for server/web work: no Electron, so none of the
