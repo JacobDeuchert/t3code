@@ -241,7 +241,7 @@
               # The fetcher passes --registry="$NIX_NPM_REGISTRY"; pnpm 12 rejects it empty.
               export NIX_NPM_REGISTRY="''${NIX_NPM_REGISTRY:-https://registry.npmjs.org/}"
             '';
-            hash = "sha256-2jiBbZ8ZiFK7L7Ocd6Kk495pnAQ7K4T9k1tzsGh3s/s=";
+            hash = "sha256-EnmCA/ptEE1F2Nua/FPntvAZ+iAtbihtxGx3uDFMDfw=";
           };
           pnpmWorkspaces = desktopWorkspaces;
 
@@ -343,14 +343,14 @@
         # Package the same shell PreviewBrowser.ts would download, with a NixOS loader.
         previewShell = pkgs.stdenv.mkDerivation (finalAttrs: {
           pname = "t3code-chrome-headless-shell";
-          version = "158.0.8127.88";
+          version = "159.0.8154.112";
           src = let
             platform = if system == "aarch64-linux" then "linux-arm64" else "linux64";
           in pkgs.fetchurl {
             url = "https://storage.googleapis.com/chrome-for-testing-public/${finalAttrs.version}/${platform}/chrome-headless-shell-${platform}.zip";
             sha256 = {
-              x86_64-linux = "63401333cc587645bfaeea7f0c90958b327d249251e23954a47f30112ca23d5b";
-              aarch64-linux = "9f89b7ef6574e4bbf6ddda9f17f1fab5626e93d6f7d852653232d0d3554df975";
+              x86_64-linux = "698e182d4e1144476a76e1453057a7cd8b4a5532270ff8813942df620b02a802";
+              aarch64-linux = "c9133d3f2ab193c266b6b5611e65d30813c8168896e15d00440df4030757bd00";
             }.${system};
           };
           nativeBuildInputs = [ pkgs.unzip pkgs.autoPatchelfHook ];
@@ -390,7 +390,7 @@
               # The fetcher passes --registry="$NIX_NPM_REGISTRY"; pnpm 12 rejects it empty.
               export NIX_NPM_REGISTRY="''${NIX_NPM_REGISTRY:-https://registry.npmjs.org/}"
             '';
-            hash = "sha256-WOw9TYfrOAEaTrwhNZ0WYbvCV97D7H5cDogUv7W55s4=";
+            hash = "sha256-UFdyVlqbbgMUU4S56LZIbh1YQDyzE+Gmwjf1ZZIWLow=";
           };
           pnpmWorkspaces = serverWorkspaces;
 
