@@ -36,7 +36,7 @@ git push --force-with-lease origin main
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `0fdb3ad841` (2026-12-17)
 
 local files:
 
@@ -93,7 +93,7 @@ nix build --no-link .#desktop
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `0fdb3ad841` (2026-12-17)
 
 local files:
 
@@ -147,7 +147,7 @@ prints `false`.
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `0fdb3ad841` (2026-12-17)
 
 local files:
 
@@ -206,7 +206,7 @@ permission prompt.
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `0fdb3ad841` (2026-12-17)
 
 local files:
 
@@ -276,7 +276,7 @@ Auto thread) runs shell commands and edits without a permission prompt.
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `0fdb3ad841` (2026-12-17)
 
 local files:
 
@@ -335,7 +335,7 @@ for every release.
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `0fdb3ad841` (2026-12-17)
 
 local files:
 
@@ -381,7 +381,7 @@ fork's Actions tab shows no other workflows after a push.
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `0fdb3ad841` (2026-12-17)
 
 local files:
 
