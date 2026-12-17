@@ -36,7 +36,7 @@ git push --force-with-lease origin main
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `db9d1e7942` (2026-12-19)
 
 local files:
 
@@ -93,7 +93,7 @@ nix build --no-link .#desktop
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `db9d1e7942` (2026-12-19)
 
 local files:
 
@@ -147,7 +147,7 @@ prints `false`.
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `db9d1e7942` (2026-12-19)
 
 local files:
 
@@ -157,7 +157,7 @@ local files:
   used by `sessionRules` and twice in `rulesFor`)
 - `packages/provider-opencode/src/server/status.ts` (comment above
   `OPENCODE_2_PRESENTATION` only)
-- `apps/server/src/orchestration-v2/Adapters/OpenCode2AdapterV2.test.ts` (two
+- `apps/server/src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts` (two
   tests: Auto with and without the flag)
 
 usage: start the server or desktop app with
@@ -195,7 +195,7 @@ verification: the adapter tests cover both sides:
 
 ```sh
 cd apps/server
-pnpm exec vp test run src/orchestration-v2/Adapters/OpenCode2AdapterV2.test.ts -t "in Auto"
+pnpm exec vp test run src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts -t "in Auto"
 ```
 
 Live: with the flag set, an OpenCode thread in Auto (or an OpenCode child
@@ -206,7 +206,7 @@ permission prompt.
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `db9d1e7942` (2026-12-19)
 
 local files:
 
@@ -276,7 +276,7 @@ Auto thread) runs shell commands and edits without a permission prompt.
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `db9d1e7942` (2026-12-19)
 
 local files:
 
@@ -335,7 +335,7 @@ for every release.
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `db9d1e7942` (2026-12-19)
 
 local files:
 
@@ -381,7 +381,7 @@ fork's Actions tab shows no other workflows after a push.
 
 status: active
 
-upstream base: `3c28bc5062` (2026-12-14)
+upstream base: `db9d1e7942` (2026-12-19)
 
 local files:
 

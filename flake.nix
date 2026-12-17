@@ -241,7 +241,7 @@
               # The fetcher passes --registry="$NIX_NPM_REGISTRY"; pnpm 12 rejects it empty.
               export NIX_NPM_REGISTRY="''${NIX_NPM_REGISTRY:-https://registry.npmjs.org/}"
             '';
-            hash = "sha256-2jiBbZ8ZiFK7L7Ocd6Kk495pnAQ7K4T9k1tzsGh3s/s=";
+            hash = "sha256-KKH9/vAm7FcfJ7kWR+5ciUXR0IOwh6gdsMyy4W4zX3E=";
           };
           pnpmWorkspaces = desktopWorkspaces;
 
@@ -390,7 +390,7 @@
               # The fetcher passes --registry="$NIX_NPM_REGISTRY"; pnpm 12 rejects it empty.
               export NIX_NPM_REGISTRY="''${NIX_NPM_REGISTRY:-https://registry.npmjs.org/}"
             '';
-            hash = "sha256-WOw9TYfrOAEaTrwhNZ0WYbvCV97D7H5cDogUv7W55s4=";
+            hash = "sha256-qxg6nuvGfOBgRxeDQDAK5r35NSuubjCiqcZ+/vQgX/U=";
           };
           pnpmWorkspaces = serverWorkspaces;
 
