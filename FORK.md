@@ -30,6 +30,8 @@ fork commit it belongs to, update the entry's `upstream base` line, then:
 git push --force-with-lease origin main
 ```
 
+Then check that the Android build started (0005).
+
 ---
 
 ## 0001 Nix flake
@@ -327,6 +329,21 @@ in the build after upstream changes. Watch for:
   variables that default to on. Check `extra` and `updates`.
 - `.github/actions/setup-ci-deps` inputs or the pinned action SHAs changing.
   Copy upstream's current pins.
+
+After every push, check that a run started for the new commit:
+
+```sh
+gh run list -R JacobDeuchert/t3code -L 1 --json headSha,status,url
+```
+
+GitHub disables Actions on forks without notice (first seen 2026-12-19).
+Pushes still succeed, no run appears, and the settings API keeps reporting
+Actions as enabled. Re-enable them on the repo's Actions tab, then start the
+missed build:
+
+```sh
+gh workflow run fork-android-apk.yml -R JacobDeuchert/t3code --ref main
+```
 
 remove when: upstream publishes a build without their cloud services and OTA.
 
