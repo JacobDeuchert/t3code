@@ -38,7 +38,7 @@ Then check that the Android build started (0005).
 
 status: active
 
-upstream base: `9f19d7c660` (2026-12-24)
+upstream base: `d43d9ad183` (2026-12-27)
 
 local files:
 
@@ -100,7 +100,7 @@ nix build --no-link .#desktop
 
 status: active
 
-upstream base: `9f19d7c660` (2026-12-24)
+upstream base: `d43d9ad183` (2026-12-27)
 
 local files:
 
@@ -154,7 +154,7 @@ prints `false`.
 
 status: active
 
-upstream base: `9f19d7c660` (2026-12-24)
+upstream base: `d43d9ad183` (2026-12-27)
 
 local files:
 
@@ -213,7 +213,7 @@ permission prompt.
 
 status: active
 
-upstream base: `9f19d7c660` (2026-12-24)
+upstream base: `d43d9ad183` (2026-12-27)
 
 local files:
 
@@ -283,7 +283,7 @@ Auto thread) runs shell commands and edits without a permission prompt.
 
 status: active
 
-upstream base: `9f19d7c660` (2026-12-24)
+upstream base: `d43d9ad183` (2026-12-27)
 
 local files:
 
@@ -357,7 +357,7 @@ for every release.
 
 status: active
 
-upstream base: `9f19d7c660` (2026-12-24)
+upstream base: `d43d9ad183` (2026-12-27)
 
 local files:
 
@@ -403,7 +403,7 @@ fork's Actions tab shows no other workflows after a push.
 
 status: active
 
-upstream base: `9f19d7c660` (2026-12-24)
+upstream base: `d43d9ad183` (2026-12-27)
 
 local files:
 
