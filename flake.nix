@@ -173,7 +173,7 @@
         # nixpkgs stops at pnpm 11, which misreads pnpm 12 lockfiles (catalog
         # overrides). Follow upstream's packageManager pin. pnpm 12 is a native
         # binary that its JS wrapper downloads on first run, so ship it in place.
-        pnpm26 = (pkgs.pnpm_11.override { nodejs = pkgs.nodejs_26; }).overrideAttrs (old: rec {
+        pnpm26 = (pkgs.pnpm_11.override { nodejs-slim = pkgs.nodejs_26; }).overrideAttrs (old: rec {
           version = "12.26.0";
           src = pkgs.fetchurl {
             url = "https://registry.npmjs.org/pnpm/-/pnpm-${version}.tgz";
@@ -210,7 +210,7 @@
         repoNativeBuildInputs = [
           pkgs.nodejs_26
           pnpm26
-          pnpm26.configHook
+          pkgs.pnpmConfigHook
           pkgs.writableTmpDirAsHomeHook
           pkgs.python3
           # `vp config` shells out to git.
